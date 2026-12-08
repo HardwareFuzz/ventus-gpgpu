@@ -188,6 +188,7 @@ class allocator extends Module {
   io.wgbuffer_wg_new.ready := WireInit(fsm === FSM.IDLE)
 
   // used in sub-fsm RESOURCE_CHECK, counting how many CU have already been checked
+  val resource_check_repeat = Wire(Bool())
   val cu_cnt = RegInit(0.U(log2Ceil(NUM_CU + RESOURCE_CHECK_CU_STEP).W))
   switch(fsm) {
     is(FSM.CU_PREFER) {
@@ -196,7 +197,9 @@ class allocator extends Module {
     }
     is(FSM.RESOURCE_CHECK) {
       // RESOURCE_CHECK: cu_cnt += step
-      cu_cnt := cu_cnt + RESOURCE_CHECK_CU_STEP.U
+      when(!resource_check_repeat) {
+        cu_cnt := cu_cnt + RESOURCE_CHECK_CU_STEP.U
+      }
     }
   }
 
@@ -211,9 +214,9 @@ class allocator extends Module {
     val cu_begin = WireInit(UInt(log2Ceil(NUM_CU).W), cu_now)
     val cu_end_raw = cu_now + cu_step - 1.U
     val cu_end = WireInit(UInt(log2Ceil(NUM_CU).W), Mux(cu_end_raw >= NUM_CU.U, cu_end_raw - NUM_CU.U, cu_end_raw)) // Round
-    Mux(cu_end > cu_begin, cu_updated >= cu_begin && cu_updated <= cu_end, cu_updated <= cu_end || cu_updated >= cu_begin)
+    Mux(cu_end >= cu_begin, cu_updated >= cu_begin && cu_updated <= cu_end, cu_updated <= cu_end || cu_updated >= cu_begin)
   }
-  val resource_check_repeat =
+  resource_check_repeat :=
     (io.rt_result_lds.fire  && cu_check(io.rt_result_lds.bits.cu_id , cu, RESOURCE_CHECK_CU_STEP.U)) ||
     (io.rt_result_sgpr.fire && cu_check(io.rt_result_sgpr.bits.cu_id, cu, RESOURCE_CHECK_CU_STEP.U)) ||
     (io.rt_result_vgpr.fire && cu_check(io.rt_result_vgpr.bits.cu_id, cu, RESOURCE_CHECK_CU_STEP.U))
