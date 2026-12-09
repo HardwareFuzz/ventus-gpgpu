@@ -55,7 +55,12 @@ class FloatRegFileBank extends Module  {
 
   val bypassSignal = Wire(Bool())
   bypassSignal := RegNext((io.rsidx === io.rdidx) & io.rdwen)
-  io.rs := Mux(bypassSignal,RegNext(io.rd),regs.read(io.rsidx))
+  val readData = regs.read(io.rsidx)
+  val bypassMask = RegNext(io.rdwmask)
+  val bypassData = RegNext(io.rd)
+  for (i <- 0 until num_thread) {
+    io.rs(i) := Mux(bypassSignal && bypassMask(i), bypassData(i), readData(i))
+  }
   // v0 mask is not used in the current implementation
   // remove it to reduce a read port of SyncReadMem
   io.v0 := WireInit(VecInit.fill(num_thread)(~(0.U(xLen.W))))
