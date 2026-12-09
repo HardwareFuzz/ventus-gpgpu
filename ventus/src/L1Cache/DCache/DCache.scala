@@ -92,11 +92,11 @@ class genDataMapPerByte(numdata:Int, NLanes:Int) extends Module{
     when(io.offsetMask(i).andR){
       io.DataOut(i) := io.OriData(i)
     }.elsewhen(PopCount(io.offsetMask(i))=== 1.U){
-      io.DataOut(i) := io.OriData(i) << (OHToUInt(io.offsetMask(i)) << 3)
+      io.DataOut(i) := (io.OriData(i) & 0xff.U(NLanes.W)) << (OHToUInt(io.offsetMask(i)) << 3)
     }.elsewhen(io.offsetMask(i)(3,2) === 3.U){
-      io.DataOut(i) := io.OriData(i) << 16
+      io.DataOut(i) := (io.OriData(i) & 0xffff.U(NLanes.W)) << 16
     }.otherwise{
-      io.DataOut(i) := io.OriData(i)
+      io.DataOut(i) := io.OriData(i) & 0xffff.U(NLanes.W)
     }
   }
 }
