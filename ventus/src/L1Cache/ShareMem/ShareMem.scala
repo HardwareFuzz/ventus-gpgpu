@@ -187,7 +187,7 @@ class SharedMemory(implicit p: Parameters) extends ShareMemModule{
   coreRsp_Q.io.enq.bits.data := DataCorssBarForRead.io.DataOut
   coreRsp_Q.io.enq.bits.instrId := coreReqInstrId_st2
   coreRsp_Q.io.enq.bits.activeMask := coreReqActvMask_st2
-  coreRsp_QAlmstFull := coreRsp_Q.io.count === DepthCoreRsp_Q.asUInt - 2.U
+  coreRsp_QAlmstFull := coreRsp_Q.io.count >= DepthCoreRsp_Q.asUInt - 2.U
 
   // ******      core req ready
   //coreReq_ok_to_in := MshrAccess.io.missReq.ready && !missRspFromMshr_st2 && !io.memRsp.valid && coreRsp_Q.io.enq.ready && !Arbiter.io.bankConflict
