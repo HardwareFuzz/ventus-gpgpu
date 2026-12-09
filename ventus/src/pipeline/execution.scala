@@ -678,7 +678,7 @@ class vALUv2(softThread: Int = num_thread, hardThread: Int = num_thread) extends
             else {
               resultReg.wb_wvd_rd(i) := hardResult(i + hardThread - softThread)
             }
-            simtReg.if_mask := Cat(~(VecInit(alu.map({ x => x.cmp_out })).asUInt), simtReg.if_mask(softThread-1, softThread-hardThread))
+            simtReg.if_mask := Cat(~(VecInit(alu.map({ x => x.cmp_out })).asUInt), simtReg.if_mask(softThread-1, hardThread))
           }
           when(recvNS===maxIter.U){
             //resultReg.wb_wvd_rd.foreach{ _ := 0.U }
@@ -725,7 +725,8 @@ class vALUv2(softThread: Int = num_thread, hardThread: Int = num_thread) extends
         hardResult(x) := Mux(sendCS===0.U, 0.U, (sendCS-1.U)*hardThread.U + x.U)
       }
       when(inReg.ctrl.alu_fn === FN_VMERGE) {
-        hardResult(x) := Mux(inReg.mask(x), inReg.in1(x), inReg.in2(x))
+        val maskIdx = Mux(sendCS===0.U, 0.U, (sendCS-1.U)*hardThread.U + x.U)
+        hardResult(x) := Mux(inReg.mask(maskIdx), inReg.in1(x), inReg.in2(x))
       }
     }
     result.io.enq.valid := recvCS===maxIter.U && recv_wvd && !recv_simt_stack
