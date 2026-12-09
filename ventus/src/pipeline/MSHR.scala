@@ -59,7 +59,7 @@ class MSHRv2 extends Module{
       state := s_idle
     }
   }.elsewhen(state===s_out){
-    when(io.to_pipe.ready && complete.bitSet(valid_entry, false.B).orR){state:=s_out}.otherwise{state:=s_idle}
+    when(!io.to_pipe.ready || complete.bitSet(output_entry, false.B).orR){state:=s_out}.otherwise{state:=s_idle}
   }.elsewhen(state===s_add){
     when(io.to_pipe.ready && complete.orR){state:=s_out}.otherwise{state:=s_idle}
   }.otherwise{state:=s_idle}
