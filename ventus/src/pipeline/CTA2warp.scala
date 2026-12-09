@@ -53,7 +53,7 @@ class CTA2warp extends Module{
   })
   val idx_using = RegInit(0.U(num_warp.W))  // current active warps in sm
 
-  io.CTAreq.ready:=(~idx_using.andR)
+  io.CTAreq.ready:=(~idx_using.andR) && io.warpReq.ready
   val data = Reg(Vec(num_warp,UInt(TAG_WIDTH.W))) // every hw_warp record its wg&wf id
   io.wg_id_tag:=data(io.wg_id_lookup)
   val idx_next_allocate = PriorityEncoder(~idx_using)
@@ -64,16 +64,20 @@ class CTA2warp extends Module{
   when(io.CTAreq.fire) {
     data(idx_next_allocate):=io.CTAreq.bits.dispatch2cu_wf_tag_dispatch
   }
-  io.warpReq.valid:=io.CTAreq.fire
+  io.warpReq.valid:=io.CTAreq.valid && (~idx_using.andR)
   io.warpReq.bits.CTAdata:=io.CTAreq.bits
   io.warpReq.bits.wid:=idx_next_allocate
 
   // TODO: Fix warp_scheduler warpRsp IO logic, which always requires ready=1
   // WorkAround: warp_scheduler requires io.wrapRsp.ready=1, use a large enough FIFO to satisfy it temporarily
-  val CTArsp_fifo = Queue(io.warpRsp, 16)
+  val warpRspTag = Wire(Decoupled(new CTArspData))
+  warpRspTag.valid := io.warpRsp.valid
+  warpRspTag.bits.cu2dispatch_wf_tag_done := data(io.warpRsp.bits.wid)
+  io.warpRsp.ready := warpRspTag.ready
+  val CTArsp_fifo = Queue(warpRspTag, 16)
   assert(io.warpRsp.ready, "warpRsp port requires ready=1, this FIFO is used to satisfy it, but not enough")
 
   CTArsp_fifo.ready := io.CTArsp.ready
-  io.CTArsp.bits.cu2dispatch_wf_tag_done := data(CTArsp_fifo.bits.wid)
+  io.CTArsp.bits := CTArsp_fifo.bits
   io.CTArsp.valid := CTArsp_fifo.valid
 }
