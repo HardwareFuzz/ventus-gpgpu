@@ -126,7 +126,7 @@ class Directory_test(params: InclusiveCacheParameters_lite) extends Module
 
 
   val flush_issue_reg =RegInit(false.B)
-  val flush_issue =Mux(io.flush || io.invalidate, true.B,flush_issue_reg)
+  val flush_issue =Wire(Bool())
   val is_invalidate_reg =RegInit(false.B)
   val is_invalidate =Mux(io.invalidate, io.invalidate,is_invalidate_reg)
 
@@ -141,10 +141,14 @@ class Directory_test(params: InclusiveCacheParameters_lite) extends Module
   val regout = cc_dir.io.r.resp.data //
   val ways = regout.asTypeOf(Vec(params.cache.ways,new DirectoryEntry_lite(params)))
   val flush_tag =ways(flush_way).tag
-  when(io.flush || io.invalidate  || (flush_issue_reg&& (io.result.fire || !RegNext(status_reg(flush_set).dirty(flush_way), false.B)))){
-    flushCount := flushCount +1.U
-  }.elsewhen(flushDone){
-    flushCount :=0.U
+  val last_flush_done = flush_issue_reg && flushDone && RegNext(flushDone, false.B) && io.result.fire
+  val flush_finish = last_flush_done
+  flush_issue := Mux(io.flush || io.invalidate, true.B, flush_issue_reg && !last_flush_done)
+
+  when(flush_finish){
+    flushCount := 0.U
+  }.elsewhen(io.flush || io.invalidate || (flush_issue_reg && !flushDone && (io.result.fire || !RegNext(status_reg(flush_set).dirty(flush_way), false.B)))){
+    flushCount := flushCount + 1.U
   }
   //todo not sure
 
@@ -152,7 +156,7 @@ class Directory_test(params: InclusiveCacheParameters_lite) extends Module
     flush_issue_reg:= true.B
     flush_source_reg:=io.flush_invalidate_src
     is_invalidate_reg:=  io.invalidate
-  }.elsewhen(flushDone){
+  }.elsewhen(flush_finish){
     flush_issue_reg:= false.B
     is_invalidate_reg :=false.B
     flush_source_reg:=0.U
@@ -178,7 +182,11 @@ class Directory_test(params: InclusiveCacheParameters_lite) extends Module
       when(!wipeDone) {
         status_reg(i).valid(j) := false.B
         status_reg(i).dirty(j) := false.B
-      }.elsewhen(flush_issue && ((i*params.cache.ways+j).asUInt === flushCount)){
+      }.elsewhen(flush_issue && ((i*params.cache.ways+j).asUInt === flushCount) && !status_reg(i).dirty(j)){
+        when(is_invalidate){
+          status_reg(i).valid(j) :=false.B
+        }
+      }.elsewhen(io.result.fire && RegNext(flush_issue, false.B) && (io.result.bits.set === i.U) && (io.result.bits.way === j.U)){
         when(is_invalidate){
           status_reg(i).valid(j) :=false.B
         }
