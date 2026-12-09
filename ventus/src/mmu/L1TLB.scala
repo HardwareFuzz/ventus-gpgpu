@@ -63,7 +63,7 @@ class L1TlbAutoForward(SV: SVParam) extends L1TlbIO(SV, false){
   io.l2_req.bits.asid := tlb_req.asid
   io.l2_req.bits.vpn := tlb_req.vaddr(SV.offsetLen-1, 0)
   io.out.bits.paddr := tlb_rsp
-  io.in.ready := cState === s_idle || cState === s_reply
+  io.in.ready := cState === s_idle || (cState === s_reply && io.out.ready)
   io.out.valid := cState === s_reply
   io.l2_req.valid := cState === s_l2tlb_req
   io.l2_rsp.ready := cState === s_l2tlb_rsp
@@ -127,7 +127,7 @@ class L1TLB(SV: SVParam, nWays: Int, Debug: Boolean = true) extends L1TlbIO(SV, 
   val nState = WireInit(s_idle)
   val cState = RegNext(nState)
 
-  io.in.ready := (cState === s_idle || cState === s_reply) && !io.invalidate.valid
+  io.in.ready := (cState === s_idle || (cState === s_reply && io.out.ready)) && !io.invalidate.valid
 
   val tlb_req = RegInit(0.U.asTypeOf(io.in.bits))
   val tlb_rsp = RegInit(0.U(SV.paLen.W))
