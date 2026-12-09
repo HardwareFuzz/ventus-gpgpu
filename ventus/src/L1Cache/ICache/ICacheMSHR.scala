@@ -105,6 +105,9 @@ class MSHR[T <: Data](val tIgen: T)(implicit val p: Parameters) extends L1CacheM
   val subentry_selected = subentry_valid(entryMatchMissRsp)
   val subentryStatus = Module(new getEntryStatus(NMshrSubEntry))// Output: alm_full, full, next
   subentryStatus.io.valid_list := Reverse(Cat(subentry_selected))
+  val subentry_selected_req = subentry_valid(OHToUInt(entryMatchMissReq))
+  val subentryStatusReq = Module(new getEntryStatus(NMshrSubEntry))
+  subentryStatusReq.io.valid_list := Reverse(Cat(subentry_selected_req))
   val subentry_next2cancel = Wire(UInt(log2Up(NMshrSubEntry).W))
   subentry_next2cancel := subentry_selected.indexWhere(_===true.B)
 
@@ -130,10 +133,10 @@ class MSHR[T <: Data](val tIgen: T)(implicit val p: Parameters) extends L1CacheM
   //  ******     update MSHR when missReq     ******
   val ReqConflictWithRsp = Wire(Bool())
   io.missReq.ready := !((entryStatus.io.full && primary_miss) ||
-    (subentryStatus.io.full && secondary_miss) || ReqConflictWithRsp)
+    (subentryStatusReq.io.full && secondary_miss) || ReqConflictWithRsp)
 
   val tAEntryIdx = Mux(secondary_miss,OHToUInt(entryMatchMissReq),entryStatus.io.next)
-  val tASubEntryIdx = Mux(secondary_miss,subentryStatus.io.next,0.U)
+  val tASubEntryIdx = Mux(secondary_miss,subentryStatusReq.io.next,0.U)
 
   when (io.missReq.fire){
     targetInfo_Accesss(tAEntryIdx)(tASubEntryIdx) := io.missReq.bits.targetInfo
@@ -184,7 +187,7 @@ if(MMU_ENABLED) {
           iofSubEn.asUInt===0.U && primary_miss){
           subentry_valid(iofEn)(iofSubEn) := true.B
         }.elsewhen(iofEn.asUInt===OHToUInt(entryMatchMissReq) &&
-          iofSubEn.asUInt===subentryStatus.io.next && secondary_miss){
+          iofSubEn.asUInt===subentryStatusReq.io.next && secondary_miss){
           subentry_valid(iofEn)(iofSubEn) := true.B
         }.elsewhen(io.missRspOut.fire &&
           iofEn.asUInt === entryMatchMissRsp &&
